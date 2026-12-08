@@ -65,6 +65,24 @@
     },
     {
       "actor": {
+        "id": "agent",
+        "role": "client",
+        "station": null,
+        "customer": "agent"
+      },
+      "token": "local_demo_agent_001"
+    },
+    {
+      "actor": {
+        "id": "agent2",
+        "role": "client",
+        "station": null,
+        "customer": "agent2"
+      },
+      "token": "local_demo_agent2_001"
+    },
+    {
+      "actor": {
         "id": "foreign",
         "role": "receiving",
         "station": "west",

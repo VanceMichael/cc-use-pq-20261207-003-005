@@ -115,6 +115,8 @@ function match(chain:Links,event:Event){
     case 'statement-received': return chain.statement.has(event.statement);
     case 'payment-recorded': return chain.payment.has(event.value.id);
     case 'payment-reversed': return chain.payment.has(event.value.payment);
+    case 'funding-committed': return chain.demand.has(event.value.demand);
+    case 'funding-withdrawn': return chain.demand.has(event.demand);
     default: return false;
   }
 }

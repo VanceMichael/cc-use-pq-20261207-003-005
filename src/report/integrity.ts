@@ -3,6 +3,7 @@ import {ordered,sum} from '../core/input.js';
 import {demandBalance} from '../business/claims.js';
 import {permissions,stationOf} from '../business/directory.js';
 import {supplyBalance} from '../business/supply.js';
+import {claimFunding} from '../business/funding.js';
 import {customerPosition} from '../business/payments.js';
 import type {Actor,State} from '../business/model.js';
 
@@ -36,6 +37,13 @@ export function audit(state:State,actor:Actor,station:string,month:string){
         proof.source.intensity!==line.intensity||proof.source.evidence!==line.evidence||
         proof.check?.outcome!=='approve','明细与原证书内容或审核记录不一致');
       issuedByBatch.set(line.batch,sum([issuedByBatch.get(line.batch)??0,line.kg],'批次已发量'));
+    }
+    const funding=claimFunding(state,claim.id);
+    add(errors,'receivable',claim.id,
+      sum(funding.shares.map(row=>row.committedCents),'承担合计')+funding.gapCents!==claim.dueCents,
+      '承担份额与凭证应付不平');
+    for (const share of funding.shares){
+      add(errors,'receivable',claim.id,share.paidCents>share.committedCents,'机构付款超过承担份额');
     }
   }
   for (const entry of batches){

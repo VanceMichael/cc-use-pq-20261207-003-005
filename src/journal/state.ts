@@ -12,11 +12,12 @@ export function empty():State{
     claims:new Map(),
     statements:new Map(),
     payments:new Map(),
-    paymentAdjustments:new Map()
+    paymentAdjustments:new Map(),
+    funding:new Map()
   };
 }
 
-export function replay(state:State,event:Event,actor:string){
+export function replay(state:State,event:Event,actor:string,sequence:number){
   switch (event.type){
     case 'station-added': {
       state.stations.set(event.value.id,event.value);
@@ -99,6 +100,14 @@ export function replay(state:State,event:Event,actor:string){
     }
     case 'payment-reversed': {
       state.paymentAdjustments.set(event.value.id,event.value);
+      break;
+    }
+    case 'funding-committed': {
+      state.funding.set(event.value.id,{commitment:event.value,sequence,withdrawn:null});
+      break;
+    }
+    case 'funding-withdrawn': {
+      present(state.funding,event.commitment).withdrawn={by:event.by,at:event.at,note:event.note,sequence};
       break;
     }
     default: {

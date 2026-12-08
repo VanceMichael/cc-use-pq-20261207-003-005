@@ -152,6 +152,20 @@ export interface PaymentAdjustment {
   registeredAt:string;
   by:string;
 }
+export interface FundingCommitment {
+  id:string;
+  demand:string;
+  funder:string;
+  maxCents:number;
+  beneficiaryTopUp:boolean;
+  confirmedBy:string;
+  confirmedAt:string;
+}
+export interface FundingEntry {
+  commitment:FundingCommitment;
+  sequence:number;
+  withdrawn:{by:string;at:string;note:string;sequence:number}|null;
+}
 export type Event=
  | {type:'station-added';value:Station}
  | {type:'agreement-added';value:Agreement}
@@ -168,7 +182,9 @@ export type Event=
  | {type:'statement-dispatched';statement:string;reference:string;at:string}
  | {type:'statement-received';statement:string;customer:string;code:string;at:string}
  | {type:'payment-recorded';value:Payment}
- | {type:'payment-reversed';value:PaymentAdjustment};
+ | {type:'payment-reversed';value:PaymentAdjustment}
+ | {type:'funding-committed';value:FundingCommitment}
+ | {type:'funding-withdrawn';commitment:string;demand:string;note:string;by:string;at:string};
 
 export interface BatchEntry {
   batch:Batch;
@@ -203,6 +219,7 @@ export interface State {
   statements:Map<string,StatementEntry>;
   payments:Map<string,Payment>;
   paymentAdjustments:Map<string,PaymentAdjustment>;
+  funding:Map<string,FundingEntry>;
 }
 export interface Context {
   actor:Actor;

@@ -1,12 +1,13 @@
 import {absent,day,distinct,fields,integer,label,ordered,present,ref,requireValue,sum,vector} from '../core/input.js';
 import {permissions} from './directory.js';
+import {claimFunding} from './funding.js';
 import type {Context,Event,Payment,PaymentAdjustment,State} from './model.js';
 
 export function customerPosition(state:State,statement:string,customer:string){
   const entry=present(state.statements,statement);
   const lines=entry.statement.lines.filter(l=>l.customer===customer);
   requireValue(lines.length,'payer-account','账单没有该客户的明细',404);
-  const payments=[...state.payments.values()].filter(p=>p.statement===statement&&p.customer===customer);
+  const payments=[...state.payments.values()].filter(p=>p.statement===statement);
   const paymentsIds=new Set(payments.map(p=>p.id));
   const adjustments=[...state.paymentAdjustments.values()].filter(a=>paymentsIds.has(a.payment));
   const outstanding=lines.map(line=>{
@@ -22,6 +23,23 @@ export function customerPosition(state:State,statement:string,customer:string){
     charge:sum(outstanding.map(l=>l.charge),'账面应收'),
     received:sum(outstanding.map(l=>l.received),'已收'),
     open:sum(outstanding.map(l=>l.open),'未收')
+  };
+}
+
+export function funderPosition(state:State,statement:string,funder:string){
+  const entry=present(state.statements,statement);
+  const lines=entry.statement.lines.flatMap(line=>{
+    const share=claimFunding(state,line.claim).shares.find(row=>row.funder===funder);
+    if (!share||(share.committedCents===0&&share.paidCents===0)) return [];
+    return [{claim:line.claim,charge:share.committedCents,received:share.paidCents,open:share.openCents}];
+  });
+  requireValue(lines.length,'payer-account','账单没有该客户的明细',404);
+  return {
+    customer:funder,
+    lines:lines.sort((a,b)=>ordered(a.claim,b.claim)),
+    charge:sum(lines.map(l=>l.charge),'承担合计'),
+    received:sum(lines.map(l=>l.received),'已收'),
+    open:sum(lines.map(l=>l.open),'未收')
   };
 }
 
@@ -45,19 +63,26 @@ export function addPayment(state:State,{actor,at}:Context,raw:unknown):Event[]{
   const entry=present(state.statements,statement);
   permissions(actor,['finance'],entry.statement.station);
   const customer=ref(v.customer,'客户');
-  requireValue(entry.dispatch&&entry.receipts.has(customer),'payment-undelivered','账单尚未获该客户签收',409);
+  requireValue(entry.dispatch,'payment-undelivered','账单尚未获该客户签收',409);
+  const items=assignments(v.assignments);
+  const billed=new Set(entry.statement.lines.map(line=>line.claim));
+  requireValue(items.every(x=>billed.has(x.claim)),'payment-assignment','到账分配含其他客户或超过该申领应收',409);
+  const signed=[...new Set(items.map(x=>present(state.claims,x.claim).customer))]
+    .map(name=>entry.receipts.get(name));
+  requireValue(signed.every(row=>row!==undefined),'payment-undelivered','账单尚未获该客户签收',409);
   const bankRef=label(v.bankRef,'银行回报编号');
   receiptUnique(state,bankRef);
   const received=day(v.day);
-  const signed=entry.receipts.get(customer)!;
-  requireValue(received>=signed.receivedAt.slice(0,10)&&received<=at.slice(0,10),
-    'payment-date','到账日在回执与登记日期之间');
+  const earliest=signed.map(row=>row!.receivedAt.slice(0,10)).sort(ordered).at(-1)!;
+  requireValue(received>=earliest&&received<=at.slice(0,10),'payment-date','到账日在回执与登记日期之间');
   requireValue(v.currency===entry.statement.currency,'payment-currency','到账币种与账单不同');
-  const items=assignments(v.assignments);
   const total=integer(v.total,1,100_000_000_000_000,'到账合计');
   requireValue(sum(items.map(x=>x.cents),'申领分配')===total,'payment-total','分配合计要和到账量一致');
-  const balance=new Map(customerPosition(state,statement,customer).lines.map(l=>[l.claim,l.open]));
-  requireValue(items.every(x=>balance.has(x.claim)&&x.cents<=balance.get(x.claim)!),
+  const balance=new Map(items.map(x=>{
+    const share=claimFunding(state,x.claim).shares.find(row=>row.funder===customer);
+    return [x.claim,share?share.openCents:0];
+  }));
+  requireValue(items.every(x=>x.cents<=balance.get(x.claim)!),
     'payment-assignment','到账分配含其他客户或超过该申领应收',409);
   const value:Payment={
     id,statement,customer,bankRef,day:received,currency:entry.statement.currency,
@@ -98,7 +123,7 @@ export function paymentView(state:State,{actor}:Context,id:string,customer:strin
   if (actor.role==='client'){
     requireValue(entry.dispatch,'payment-hidden','未送达账单',404);
   }
-  const position=customerPosition(state,id,customer);
+  const position=funderPosition(state,id,customer);
   const payments=[...state.payments.values()].filter(p=>p.statement===id&&p.customer===customer)
     .sort((a,b)=>ordered(a.day,b.day)||ordered(a.id,b.id));
   const selected=new Set(payments.map(p=>p.id));

@@ -20,12 +20,14 @@ Node.js 22.16 或更新的 22.x 版本，使用仓库锁定的 TypeScript。已�
 | instruct-batch、record-intake | 按站点登记供给及独立磅单 |
 | file-certificate、check-certificate、release-batch | 保存来源证明、由审核员签认、发布认定数量 |
 | place-demand、reserve-allocation、release-allocation、issue-claim | 登记需求、占用与释放额度、发放凭证 |
+| commit-funding、withdraw-funding | 机构确认本次最高承担分值与受益人补齐意愿、出资机构退出 |
 | issue-statement、dispatch-statement、receive-statement | 使用预览中的摘要结清一站一月、记录送达和客户回执 |
 | record-payment、reverse-payment | 登记到账分配或引用原到账部分冲回 |
 
 查询的 JSON 包含 `version` 与 `data`。常用路径如下，所有月使用 `YYYY-MM`。
 
 - `/v1/batches/{id}`、`/v1/demands/{id}`、`/v1/demands/{id}/candidates`、`/v1/claims/{id}` 分别查批次、需求、候选额度和发放证据。
+- `/v1/demands/{id}/funding` 查一项要求的出资预算、各机构承担、退出缺口与受益人补齐；`/v1/funding/{funder}?month=...` 给机构月度承担明细及与同一凭证的关系。
 - `/v1/stations/{id}?month=...`、`/v1/obligations/{id}?month=...`、`/v1/intake-desk/{id}?month=...` 查实际作业。`/v1/supply-gap/{id}?month=...` 考虑需求间的共用供给，给出可覆盖上限，不据此占用。
 - `/v1/receiving-trace/{id}?from=...&through=...` 查实际签收日及同站磅单，可选 `ticket`。
 - `/v1/settlement-preview/{station}?month=...` 查可关账明细、待办和摘要。`/v1/statements/{id}`、`/v1/statements/{id}/claim/{claim}`、`/v1/statements/{id}/payment/{customer}` 查回执、费用和到账。
@@ -33,3 +35,5 @@ Node.js 22.16 或更新的 22.x 版本，使用仓库锁定的 TypeScript。已�
 - `/v1/cash-book/{station}?month=...`、`/v1/dispatch-board/{station}?from=...&through=...` 和 `/v1/audit/{station}?month=...` 用于跟踪应收及核对账务。
 
 所有数量为整数千克，费用为相应币种的整数分值，强度为合成指标，保留核算方法。办理时点用 UTC，历史业务日为输入的合成日期。签收和暂挂共用采购上限。证书覆盖量只能来自实际签收；通过复核前不可使用。分配时检查签约站点与月份、协议有效日、来源路线、强度上限和剩余量。关账要求不存在尚未发放的占用或未完成审核的签收，客户签收之后才登记到账。部分退回调整应收，已经出具的账单和凭据继续按原编号查阅。SQLite 事务保存命令回执和事件，重开时按连贯序号与摘要重放。
+
+出资预算与要求分别登记：参与出资的机构各自确认本次最高承担分值，以及是否同意超出承诺的部分由受益人补齐。权益凭证仍发给原受益人且只发一次，债务人按机构承担份额确定。发放前机构退出会先展示其份额缺口，其他机构接手需本人账号确认；来源或数量未确认的占用不因资金补足而提前发放。发放后未结清的出资关系按重新确认的未付范围处理，已付到账仍记在原付款方名下，不退让给他人。银行到账按付款机构与其明确承担份额核对；部分退回后保留原付款历史并显示实际应付缺口，凭证与他人已付部分继续可查。未承诺代垫的付款不能冲减其他机构的余额。

@@ -1,5 +1,6 @@
 import {absent,distinct,fields,integer,label,period,present,product,ref,requireValue,sum,vector} from '../core/input.js';
 import {agreementFor,ensureOpen,permissions} from './directory.js';
+import {fundingGate} from './funding.js';
 import type {Allocation,Claim,Context,Demand,Event,State} from './model.js';
 import {supplyBalance} from './supply.js';
 
@@ -105,5 +106,6 @@ export function issueClaim(state:State,{actor}:Context,raw:unknown):Event[]{
     kg:allocation.kg,centsPerKilogram:agreement.centsPerKilogram,
     dueCents:product(allocation.kg,agreement.centsPerKilogram,'权益费用'),lines
   };
+  fundingGate(state,value);
   return [{type:'claim-issued',value}];
 }

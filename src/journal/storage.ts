@@ -102,7 +102,7 @@ export class Journal {
     requireValue(fingerprint(row)===row.record_hash,'journal-hash','事件日志摘要不匹配',500);
     isoTime(row.registered_at);
     const items=events(row);
-    for (const event of items) replay(this.state,event,row.actor);
+    for (const event of items) replay(this.state,event,row.actor,row.sequence);
     this.history.push({
       sequence:row.sequence,
       at:row.registered_at,

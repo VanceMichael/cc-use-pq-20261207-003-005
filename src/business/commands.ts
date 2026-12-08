@@ -3,6 +3,7 @@ import {checkCertificate,fileCertificate,instructBatch,recordIntake,releaseBatch
 import {issueClaim,placeDemand,release,reserve} from './claims.js';
 import {dispatchStatement,issueStatement,receiveStatement} from './settlement.js';
 import {addPayment,reversePayment} from './payments.js';
+import {commitFunding,withdrawFunding} from './funding.js';
 import {fields,ref,requireValue} from '../core/input.js';
 
 export const commands={
@@ -17,6 +18,8 @@ export const commands={
   'reserve-allocation':reserve,
   'release-allocation':release,
   'issue-claim':issueClaim,
+  'commit-funding':commitFunding,
+  'withdraw-funding':withdrawFunding,
   'issue-statement':issueStatement,
   'dispatch-statement':dispatchStatement,
   'receive-statement':receiveStatement,

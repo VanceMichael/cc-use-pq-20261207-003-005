@@ -3,6 +3,7 @@ import {permissions} from '../business/directory.js';
 import type {Actor,State} from '../business/model.js';
 import {settlementPreview} from '../business/settlement.js';
 import {paymentView} from '../business/payments.js';
+import {funderReport,fundingView} from '../business/funding.js';
 import {agreementView,claimView,demandView,statementView,stationView,supplyView,traceLine} from '../report/accounts.js';
 import {obligations} from '../report/obligations.js';
 import {audit} from '../report/integrity.js';
@@ -32,7 +33,7 @@ export function query(state:State,user:Actor,parts:string[],url:URL,history:Jour
       queryKeys(url,[]);
       return plain[kind as keyof typeof plain](state,user,id);
     }
-    if (kind==='stations'||kind==='obligations'||kind==='audit'||kind==='intake-desk'||kind==='settlement-preview'||kind==='cash-book'||kind==='supply-gap'){
+    if (kind==='stations'||kind==='obligations'||kind==='audit'||kind==='intake-desk'||kind==='settlement-preview'||kind==='cash-book'||kind==='supply-gap'||kind==='funding'){
       queryKeys(url,['month']);
       const month=period(parameter(url,'month'));
       if (kind==='stations') return stationView(state,user,id,month);
@@ -40,6 +41,7 @@ export function query(state:State,user:Actor,parts:string[],url:URL,history:Jour
       if (kind==='audit') return audit(state,user,id,month);
       if (kind==='intake-desk') return intakeDesk(state,user,id,month);
       if (kind==='supply-gap') return supplyGap(state,user,id,month);
+      if (kind==='funding') return funderReport(state,user,id,month);
       if (kind==='cash-book') return cashBook(state,user,id,month);
       permissions(user,['finance','administrator'],id);
       return settlementPreview(state,id,month);
@@ -72,6 +74,10 @@ export function query(state:State,user:Actor,parts:string[],url:URL,history:Jour
   if (parts.length===4&&kind==='demands'&&extra==='candidates'){
     queryKeys(url,[]);
     return allocationCandidates(state,user,ref(arg,'需求编号'));
+  }
+  if (parts.length===4&&kind==='demands'&&extra==='funding'){
+    queryKeys(url,[]);
+    return fundingView(state,user,ref(arg,'需求编号'));
   }
   if (parts.length===5&&kind==='statements'){
     queryKeys(url,[]);
